@@ -33,7 +33,12 @@
 
 @interface AppDelegate () <NSWindowDelegate>
 @property (nonatomic, strong) NSWindow *settingsWindow;
+@property (nonatomic, strong) NSView *settingsWindowContentView;
+@property (nonatomic, strong) NSView *settingsWindowSettingsView;
+@property (nonatomic, strong) NSView *settingsWindowSensorsView;
+@property (nonatomic, strong) NSButton *toggleTurboButton;
 @property (nonatomic, weak) NSMenuItem *settingsWindowOwnerItem;
+@property (nonatomic, weak) NSMenuItem *sensorsWindowOwnerItem;
 @end
 
 @implementation AppDelegate
@@ -339,10 +344,16 @@ struct cpusample sample_two;
 // Show the settings panel in a standalone window (used when the menu bar icon is hidden)
 - (void)showSettingsWindow {
     NSMenuItem *settingsItem = nil;
+    NSMenuItem *sensorsItem = nil;
     for (NSMenuItem *item in statusMenu.itemArray) {
-        if (item.view != nil && [checkOpenAtLogin isDescendantOf:item.view]) {
+        if (item.view == nil) {
+            continue;
+        }
+        if (settingsItem == nil && [checkOpenAtLogin isDescendantOf:item.view]) {
             settingsItem = item;
-            break;
+        }
+        if (sensorsItem == nil && [txtCpuTemp isDescendantOf:item.view]) {
+            sensorsItem = item;
         }
     }
     if (settingsItem == nil) {
@@ -350,10 +361,18 @@ struct cpusample sample_two;
     }
 
     NSView *settingsView = settingsItem.view;
+    NSView *sensorsViewInMenu = sensorsItem != nil ? sensorsItem.view : nil;
+
+    const CGFloat pad = 10.0;
+    const CGFloat buttonHeight = 26.0;
+    CGFloat width = MAX(settingsView.frame.size.width, sensorsViewInMenu.frame.size.width) + 2 * pad;
+    CGFloat settingsHeight = settingsView.frame.size.height;
+    CGFloat sensorsHeight = sensorsViewInMenu != nil ? sensorsViewInMenu.frame.size.height : 0.0;
+    CGFloat height = pad + buttonHeight + pad + settingsHeight + pad + sensorsHeight + pad;
 
     if (self.settingsWindow == nil) {
         NSUInteger style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable;
-        NSRect rect = NSMakeRect(0, 0, settingsView.frame.size.width, settingsView.frame.size.height);
+        NSRect rect = NSMakeRect(0, 0, width, height);
         self.settingsWindow = [[NSWindow alloc] initWithContentRect:rect
                                                           styleMask:style
                                                             backing:NSBackingStoreBuffered
@@ -361,30 +380,79 @@ struct cpusample sample_two;
         [self.settingsWindow setTitle:@"Turbo Boost Switcher"];
         [self.settingsWindow setReleasedWhenClosed:NO];
         [self.settingsWindow setDelegate:self];
+
+        NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+        self.settingsWindowContentView = container;
+
+        CGFloat buttonWidth = (width - 3 * pad) / 2.0;
+        self.toggleTurboButton = [[NSButton alloc] initWithFrame:NSMakeRect(pad, pad, buttonWidth, buttonHeight)];
+        [self.toggleTurboButton setBezelStyle:NSBezelStyleRounded];
+        [self.toggleTurboButton setTarget:self];
+        [self.toggleTurboButton setAction:@selector(enableTurboBoost:)];
+        [self.toggleTurboButton setTitle:NSLocalizedString(@"disable_menu", nil)];
+        [container addSubview:self.toggleTurboButton];
+
+        NSButton *quitButton = [[NSButton alloc] initWithFrame:NSMakeRect(pad + buttonWidth + pad, pad, buttonWidth, buttonHeight)];
+        [quitButton setBezelStyle:NSBezelStyleRounded];
+        [quitButton setTarget:self];
+        [quitButton setAction:@selector(exitItemEvent:)];
+        [quitButton setTitle:NSLocalizedString(@"quit", nil)];
+        [container addSubview:quitButton];
+
+        self.settingsWindow.contentView = container;
     }
 
-    // Move the settings view from the status menu into the window
+    NSView *container = self.settingsWindowContentView;
+
+    // Move the settings and sensors views from the status menu into the window
     settingsItem.view = nil;
     [settingsView removeFromSuperview];
     self.settingsWindowOwnerItem = settingsItem;
-    [self.settingsWindow setContentView:settingsView];
-    [self.settingsWindow setContentSize:settingsView.frame.size];
+    self.settingsWindowSettingsView = settingsView;
+    settingsView.frame = NSMakeRect((width - settingsView.frame.size.width) / 2.0,
+                                    pad + buttonHeight + pad,
+                                    settingsView.frame.size.width,
+                                    settingsHeight);
+    [container addSubview:settingsView];
 
+    if (sensorsViewInMenu != nil && sensorsItem != nil) {
+        sensorsItem.view = nil;
+        [sensorsViewInMenu removeFromSuperview];
+        self.sensorsWindowOwnerItem = sensorsItem;
+        self.settingsWindowSensorsView = sensorsViewInMenu;
+        sensorsViewInMenu.frame = NSMakeRect((width - sensorsViewInMenu.frame.size.width) / 2.0,
+                                             pad + buttonHeight + pad + settingsHeight + pad,
+                                             sensorsViewInMenu.frame.size.width,
+                                             sensorsHeight);
+        [container addSubview:sensorsViewInMenu];
+    }
+
+    [self updateStatus];
     [self.settingsWindow center];
     [self.settingsWindow makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
 }
 
-// Put the settings view back into its status menu item when the window closes
+// Put the views back into their status menu items when the window closes
 - (void)windowWillClose:(NSNotification *)notification {
     if (notification.object != self.settingsWindow) {
         return;
     }
-    NSView *settingsView = self.settingsWindow.contentView;
-    self.settingsWindow.contentView = [[NSView alloc] initWithFrame:settingsView.frame];
-    if (self.settingsWindowOwnerItem != nil) {
-        self.settingsWindowOwnerItem.view = settingsView;
+    if (self.settingsWindowSettingsView != nil) {
+        [self.settingsWindowSettingsView removeFromSuperview];
+        if (self.settingsWindowOwnerItem != nil) {
+            self.settingsWindowOwnerItem.view = self.settingsWindowSettingsView;
+        }
+        self.settingsWindowSettingsView = nil;
         self.settingsWindowOwnerItem = nil;
+    }
+    if (self.settingsWindowSensorsView != nil) {
+        [self.settingsWindowSensorsView removeFromSuperview];
+        if (self.sensorsWindowOwnerItem != nil) {
+            self.sensorsWindowOwnerItem.view = self.settingsWindowSensorsView;
+        }
+        self.settingsWindowSensorsView = nil;
+        self.sensorsWindowOwnerItem = nil;
     }
 }
 
@@ -436,6 +504,9 @@ struct cpusample sample_two;
         }
         
         [enableDisableItem setTitle:NSLocalizedString(@"disable_menu", nil)];
+        if (self.toggleTurboButton != nil) {
+            [self.toggleTurboButton setTitle:NSLocalizedString(@"disable_menu", nil)];
+        }
         [statusItem setImage:statusImageOn];
         
     } else {
@@ -447,6 +518,9 @@ struct cpusample sample_two;
         }
         
         [enableDisableItem setTitle:NSLocalizedString(@"enable_menu", nil)];
+        if (self.toggleTurboButton != nil) {
+            [self.toggleTurboButton setTitle:NSLocalizedString(@"enable_menu", nil)];
+        }
         [statusItem setImage:statusImageOff];
     }
     
