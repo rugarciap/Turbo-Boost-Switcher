@@ -92,3 +92,5 @@
 "helpCharting" = "I grafici vengono aggiornati in base alla frequenza di aggiornamento configurata.\n\nA causa delle restrizioni di macOS, la frequenza media della CPU si ottiene solo quando la finestra dei grafici è aperta.";
 
 "lblNoData" = "Nessun dato disponibile";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

@@ -218,12 +218,17 @@ struct cpusample sample_two;
     [checkOnOffText setState:[StartupHelper isStatusOnOffEnabled]];
     [checkOnOffText setTitle:NSLocalizedString(@"onOffMenu", nil)];
     [checkOnOffText setFont:[statusMenu font]];
-       
+
+    // Update hide status icon status ("silent launch")
+    [checkHideStatusIcon setState:[StartupHelper isHideStatusIcon]];
+    [checkHideStatusIcon setTitle:NSLocalizedString(@"hide_status_icon", nil)];
+
     // Update fonts
     [settingsLabel setFont:[statusMenu font]];
     [checkDisableAtLaunch setFont:[statusMenu font]];
     [checkOpenAtLogin setFont:[statusMenu font]];
     [checkMonitoring setFont:[statusMenu font]];
+    [checkHideStatusIcon setFont:[statusMenu font]];
     
     // Init the chart window controller
     if (self.chartWindowController == nil) {
@@ -306,6 +311,20 @@ struct cpusample sample_two;
     // Assign the menu
     statusItem.menu = statusMenu;
     [self updateStatus];
+
+    // Hide the status bar icon if "silent launch" is enabled
+    if ([StartupHelper isHideStatusIcon]) {
+        [statusItem setVisible:NO];
+    }
+}
+
+// Reopening the app (e.g. from Finder / Launchpad) while the menu bar icon is hidden
+// shows the icon again so the menu is reachable.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
+    if (statusItem != nil && ![statusItem isVisible]) {
+        [statusItem setVisible:YES];
+    }
+    return NO;
 }
 
 // Invoked when the user clicks on the satus menu
@@ -983,6 +1002,12 @@ void sample(bool isOne) {
 - (IBAction) checkMonitoringClick:(id) sender {
     [StartupHelper storeMonitoringEnabled:[checkMonitoring state] == NSOnState];
     [self updateMonitoringState];
+}
+
+// Hide / show the menu bar (status bar) icon
+- (IBAction) hideStatusIconClick:(id) sender {
+    [StartupHelper storeHideStatusIcon:[checkHideStatusIcon state] == NSOnState];
+    [statusItem setVisible:![StartupHelper isHideStatusIcon]];
 }
     
 // Update monitoring app state

@@ -58,3 +58,5 @@
 
 "language_change_confirmation" = "¿Está seguro?"";
 "language_change_informative_text" = "Necesitará reiniciar la aplicación para aplicar los cambios.";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

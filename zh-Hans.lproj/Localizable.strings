@@ -89,3 +89,5 @@
 "helpCharting" = "图表根据配置的刷新率进行刷新。\n\n由于 macOS 的限制，只有在图表窗口打开时才能获得 CPU 平均频率。";
 
 "lblNoData" = "没有可用数据";
+
+"hide_status_icon" = "隐藏菜单栏图标";

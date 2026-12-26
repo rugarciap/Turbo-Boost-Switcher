@@ -91,3 +91,5 @@
 "helpCharting" = "Las gráficas se actualizan conforme a la frecuencia de refresco configurada.\n\nDebido a restricciones de macOS, la frecuencia promedio de la CPU solo se obtiene cuando la ventana de gráficos está abierta.";
 
 "lblNoData" = "Sin datos disponibles";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

@@ -90,3 +90,5 @@
 "helpCharting" = "Les graphiques sont actualisés en fonction du taux de rafraîchissement configuré.\n\nEn raison des restrictions de macOS, la fréquence moyenne du processeur n'est obtenue que lorsque la fenêtre de graphique est ouverte.";
 
 "lblNoData" = "Pas de données disponibles";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

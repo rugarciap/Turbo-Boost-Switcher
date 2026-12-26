@@ -90,3 +90,5 @@
 "helpCharting" = "Diagramme werden gemäß der konfigurierten Aktualisierungsrate aktualisiert.\n\nAufgrund von macOS-Einschränkungen wird die durchschnittliche CPU-Frequenz nur erhalten, wenn das Diagrammfenster geöffnet ist.";
 
 "lblNoData" = "Keine Daten verfügbar";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

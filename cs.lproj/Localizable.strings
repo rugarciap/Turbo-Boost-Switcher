@@ -92,3 +92,5 @@
 "helpCharting" = "Grafy se obnovují podle nakonfigurované obnovovací frekvence.\n\nKvůli omezením macOS se průměrná frekvence CPU získá pouze při otevřeném okně grafu.";
 
 "lblNoData" = "Nejsou k dispozici žádné údaje";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

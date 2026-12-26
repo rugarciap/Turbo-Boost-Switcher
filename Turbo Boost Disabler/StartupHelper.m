@@ -282,10 +282,23 @@
 }
 
 + (void) storeChartHotKey: (NSMutableArray *) value {
-    
+
     NSUserDefaults *config = [NSUserDefaults standardUserDefaults];
     [config setObject:value forKey:@"chartHotKey"];
     [config synchronize];
+}
+
+// Check if the status bar icon should be hidden on launch
++ (BOOL) isHideStatusIcon {
+    NSUserDefaults *userDefaults = [NSUserDefaults standardUserDefaults];
+    return [userDefaults boolForKey:@"hideStatusIcon"];
+}
+
+// Store hide status bar icon value
++ (void) storeHideStatusIcon: (BOOL) value {
+    NSUserDefaults *userDefaults = [NSUserDefaults standardUserDefaults];
+    [userDefaults setBool:value forKey:@"hideStatusIcon"];
+    [userDefaults synchronize];
 }
 
 @end

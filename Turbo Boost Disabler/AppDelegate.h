@@ -65,6 +65,7 @@
     IBOutlet NSButton *checkOpenAtLogin;
     IBOutlet NSButton *checkDisableAtLaunch;
     IBOutlet NSButton *checkOnOffText;
+    IBOutlet NSButton *checkHideStatusIcon;
     
     CheckUpdatesHelper *checkUpdatesHelper;
     
@@ -153,6 +154,9 @@
     
 // Monitoring check click
 - (IBAction) checkMonitoringClick:(id) sender;
+
+// Hide / show the menu bar (status bar) icon
+- (IBAction) hideStatusIconClick:(id) sender;
 
 // Refresh state after monitoring configuration change
 - (void) updateMonitoringState;

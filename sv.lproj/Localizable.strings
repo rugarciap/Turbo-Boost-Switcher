@@ -90,3 +90,5 @@
 "helpCharting" = "Diagrammen uppdateras enligt den konfigurerade uppdateringsfrekvensen.\n\nPå grund av macOS-begränsningar erhålls CPU-genomsnittlig frekvens endast när diagramfönstret är öppet.";
 
 "lblNoData" = "Ingen data tillgänglig";
+
+"hide_status_icon" = "Hide Menu Bar Icon";

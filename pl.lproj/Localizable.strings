@@ -91,3 +91,5 @@
 "helpCharting" = "Wykresy są odświeżane zgodnie ze skonfigurowaną częstotliwością odświeżania.\n\nZe względu na ograniczenia systemu macOS średnia częstotliwość procesora jest uzyskiwana tylko wtedy, gdy otwarte jest okno wykresów.";
 
 "lblNoData" = "Brak dostępnych danych";
+
+"hide_status_icon" = "Hide Menu Bar Icon";
