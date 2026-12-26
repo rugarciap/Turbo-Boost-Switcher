@@ -31,6 +31,11 @@
 #import <IOKit/ps/IOPSKeys.h>
 #import "Carbon/Carbon.h"
 
+@interface AppDelegate () <NSWindowDelegate>
+@property (nonatomic, strong) NSWindow *settingsWindow;
+@property (nonatomic, weak) NSMenuItem *settingsWindowOwnerItem;
+@end
+
 @implementation AppDelegate
 
 @synthesize aboutWindow, refreshTimer, checkUpdatesWindow, chartWindowController, helpWindow, hotKeysWindowController;
@@ -319,12 +324,68 @@ struct cpusample sample_two;
 }
 
 // Reopening the app (e.g. from Finder / Launchpad) while the menu bar icon is hidden
-// shows the icon again so the menu is reachable.
+// opens the settings window instead of showing the icon again.
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
+    if ([StartupHelper isHideStatusIcon]) {
+        [self showSettingsWindow];
+        return NO;
+    }
     if (statusItem != nil && ![statusItem isVisible]) {
         [statusItem setVisible:YES];
     }
     return NO;
+}
+
+// Show the settings panel in a standalone window (used when the menu bar icon is hidden)
+- (void)showSettingsWindow {
+    NSMenuItem *settingsItem = nil;
+    for (NSMenuItem *item in statusMenu.itemArray) {
+        if (item.view != nil && [checkOpenAtLogin isDescendantOf:item.view]) {
+            settingsItem = item;
+            break;
+        }
+    }
+    if (settingsItem == nil) {
+        return;
+    }
+
+    NSView *settingsView = settingsItem.view;
+
+    if (self.settingsWindow == nil) {
+        NSUInteger style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable;
+        NSRect rect = NSMakeRect(0, 0, settingsView.frame.size.width, settingsView.frame.size.height);
+        self.settingsWindow = [[NSWindow alloc] initWithContentRect:rect
+                                                          styleMask:style
+                                                            backing:NSBackingStoreBuffered
+                                                              defer:NO];
+        [self.settingsWindow setTitle:@"Turbo Boost Switcher"];
+        [self.settingsWindow setReleasedWhenClosed:NO];
+        [self.settingsWindow setDelegate:self];
+    }
+
+    // Move the settings view from the status menu into the window
+    settingsItem.view = nil;
+    [settingsView removeFromSuperview];
+    self.settingsWindowOwnerItem = settingsItem;
+    [self.settingsWindow setContentView:settingsView];
+    [self.settingsWindow setContentSize:settingsView.frame.size];
+
+    [self.settingsWindow center];
+    [self.settingsWindow makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+}
+
+// Put the settings view back into its status menu item when the window closes
+- (void)windowWillClose:(NSNotification *)notification {
+    if (notification.object != self.settingsWindow) {
+        return;
+    }
+    NSView *settingsView = self.settingsWindow.contentView;
+    self.settingsWindow.contentView = [[NSView alloc] initWithFrame:settingsView.frame];
+    if (self.settingsWindowOwnerItem != nil) {
+        self.settingsWindowOwnerItem.view = settingsView;
+        self.settingsWindowOwnerItem = nil;
+    }
 }
 
 // Invoked when the user clicks on the satus menu
