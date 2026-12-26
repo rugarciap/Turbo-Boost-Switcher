@@ -23,12 +23,21 @@
  */
 
 #import "StartupHelper.h"
+#import <ServiceManagement/ServiceManagement.h>
 
 @implementation StartupHelper
 
 
 + (BOOL) isOpenAtLogin {
-    
+
+    // macOS 13+: login items are managed by the background task management
+    // subsystem. The legacy LSSharedFileList API is deprecated and no longer
+    // reflects / updates the login items list reliably.
+    if (@available(macOS 13.0, *)) {
+        SMAppService *appService = [SMAppService mainAppService];
+        return appService.status == SMAppServiceStatusEnabled;
+    }
+
     NSString * appPath = [[NSBundle mainBundle] bundlePath];
 	CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:appPath];
     LSSharedFileListRef loginItems = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
@@ -66,7 +75,26 @@
 }
 
 + (void) setOpenAtLogin:(BOOL) isOpenAtLogin {
-    
+
+    if (@available(macOS 13.0, *)) {
+        SMAppService *appService = [SMAppService mainAppService];
+        NSError *error = nil;
+        BOOL ok = YES;
+        if (isOpenAtLogin) {
+            if (appService.status != SMAppServiceStatusEnabled) {
+                ok = [appService registerAndReturnError:&error];
+            }
+        } else {
+            if (appService.status == SMAppServiceStatusEnabled) {
+                ok = [appService unregisterAndReturnError:&error];
+            }
+        }
+        if (!ok || error != nil) {
+            NSLog(@"Open at Login update failed: %@", error);
+        }
+        return;
+    }
+
     NSString * appPath = [[NSBundle mainBundle] bundlePath];
 	CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:appPath];
     LSSharedFileListRef loginItems = LSSharedFileListCreate(NULL, kLSSharedFileListSessionLoginItems, NULL);
