@@ -39,6 +39,8 @@
 @property (nonatomic, strong) NSButton *toggleTurboButton;
 @property (nonatomic, weak) NSMenuItem *settingsWindowOwnerItem;
 @property (nonatomic, weak) NSMenuItem *sensorsWindowOwnerItem;
+@property (nonatomic) BOOL wantTurboBoostDisabled;
+@property (nonatomic, strong) NSTimer *healTimer;
 @end
 
 @implementation AppDelegate
@@ -61,19 +63,13 @@ struct cpusample sample_two;
 // On wake up reinstall the module if needed
 - (void) receiveWakeNote: (NSNotification*) note
 {
-    
-    
-    // Reload the module if the current status is on, since OSX enables turbo boost after an
-    // undetermined time on sleep / hibernation
-    
-    if ([SystemCommands isModuleLoaded]) {
-        
-        [self refreshAuthRef];
-        
-        [SystemCommands unLoadModuleWithAuthRef:authorizationRef];
-        [SystemCommands loadModuleWithAuthRef:authorizationRef];
+    // Re-apply the disabled state after wake if the kernel extension did not survive it.
+    // Do not unload/reload the kext here: kexts loaded from the auxiliary kernel collection
+    // cannot be reliably unloaded/reloaded on recent macOS, which could leave Turbo Boost enabled.
+    if (self.wantTurboBoostDisabled && ![SystemCommands isModuleLoaded]) {
+        [self disableTurboBoost];
     }
-    
+
     // Add another status bar refresh just to be sure, since depending on mac cpu load it can take a little longer
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:2];
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:5];
@@ -247,7 +243,8 @@ struct cpusample sample_two;
     }
     
     // Disable at launch if enabled
-    if (([StartupHelper isDisableAtLaunch]) && (![SystemCommands isModuleLoaded])) {
+    self.wantTurboBoostDisabled = [StartupHelper isDisableAtLaunch];
+    if ((self.wantTurboBoostDisabled) && (![SystemCommands isModuleLoaded])) {
         [self disableTurboBoost];
     }
     
@@ -268,6 +265,11 @@ struct cpusample sample_two;
     self.refreshTimer = [NSTimer timerWithTimeInterval:refreshTimeValue target:self selector:@selector(updateSensorValues) userInfo:nil repeats:YES];
     NSRunLoop * rl = [NSRunLoop mainRunLoop];
     [rl addTimer:self.refreshTimer forMode:NSRunLoopCommonModes];
+
+    // Periodically re-apply the disabled state if the kernel extension got unloaded
+    // (e.g. by a failed wake reload). Never prompts: runs only when we hold an authorization ref.
+    self.healTimer = [NSTimer timerWithTimeInterval:30.0 target:self selector:@selector(selfHealTurboBoostState) userInfo:nil repeats:YES];
+    [rl addTimer:self.healTimer forMode:NSRunLoopCommonModes];
     
     // Subscribe to sleep and wake up notifications
     [self fileNotifications];
@@ -836,34 +838,71 @@ void sample(bool isOne) {
 
 // Enable / Disable turbo boost depending on current status
 - (void) enableDisableTurboBoost {
-    
+
     // Enable or disable Turbo Boost depending on current status
     BOOL isOn = ![SystemCommands isModuleLoaded];
-    
+
+    // Avoid double clicks while the kext load / unload is in flight
+    if (self.toggleTurboButton != nil) {
+        [self.toggleTurboButton setEnabled:NO];
+    }
+
+    self.wantTurboBoostDisabled = isOn;
+
     if (isOn) {
         [self disableTurboBoost];
     } else {
         [self enableTurboBoost];
     }
-    
+
     // Refresh status bar icon
     [self updateStatus];
-    
+
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:1.0];
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:2.5];
-    
+
     // It seems that on some machines 2 seconds is not enough!
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:5.0];
+    [self performSelector:@selector(finishTurboBoostToggle) withObject:nil afterDelay:3.0];
+}
+
+- (void) finishTurboBoostToggle {
+    if (self.toggleTurboButton != nil) {
+        [self.toggleTurboButton setEnabled:YES];
+    }
+    [self updateStatus];
+
+    // If the user asked to disable Turbo Boost and the kext still is not loaded, do not fail silently.
+    if (self.wantTurboBoostDisabled && ![SystemCommands isModuleLoaded]) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        [alert setMessageText:NSLocalizedString(@"tb_disable_failed_title", nil)];
+        [alert setInformativeText:NSLocalizedString(@"tb_disable_failed_text", nil)];
+        [alert setAlertStyle:NSWarningAlertStyle];
+        [alert runModal];
+    }
+}
+
+// Re-apply the disabled state if the kernel extension got unloaded unexpectedly.
+// Runs only when we already hold an authorization ref, so it never shows a password prompt.
+- (void) selfHealTurboBoostState {
+    if (!self.wantTurboBoostDisabled) {
+        return;
+    }
+    if (authorizationRef == NULL) {
+        return;
+    }
+    if ([SystemCommands isModuleLoaded]) {
+        return;
+    }
+    [self disableTurboBoost];
 }
 
 - (IBAction) exitItemEvent:(id)sender {
-    
-    // Re-enable Turbo Boost before exit app
-    if ([SystemCommands isModuleLoaded]) {
-        [self enableTurboBoost];
-    }
+
+    // Leave the kernel extension loaded when quitting: unloading is unreliable on recent macOS
+    // and would silently re-enable Turbo Boost.
     [[NSApplication sharedApplication] terminate:self];
-    
+
 }
 
 

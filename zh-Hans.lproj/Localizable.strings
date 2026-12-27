@@ -91,3 +91,6 @@
 "lblNoData" = "没有可用数据";
 
 "hide_status_icon" = "隐藏菜单栏图标";
+
+"tb_disable_failed_title" = "无法禁用 Turbo Boost";
+"tb_disable_failed_text" = "Turbo Boost 内核扩展没有加载成功。请再试一次，或检查内核扩展 / 系统策略。";

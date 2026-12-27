@@ -92,3 +92,6 @@
 "lblNoData" = "Keine Daten verfügbar";
 
 "hide_status_icon" = "Hide Menu Bar Icon";
+
+"tb_disable_failed_title" = "Could not disable Turbo Boost";
+"tb_disable_failed_text" = "The Turbo Boost kernel extension is not loaded. Please try again, or check the kernel extension / system policy.";
