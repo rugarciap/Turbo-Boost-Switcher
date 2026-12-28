@@ -31,6 +31,18 @@
 #import <IOKit/ps/IOPSKeys.h>
 #import "Carbon/Carbon.h"
 
+@interface AppDelegate () <NSWindowDelegate>
+@property (nonatomic, strong) NSWindow *settingsWindow;
+@property (nonatomic, strong) NSView *settingsWindowContentView;
+@property (nonatomic, strong) NSView *settingsWindowSettingsView;
+@property (nonatomic, strong) NSView *settingsWindowSensorsView;
+@property (nonatomic, strong) NSButton *toggleTurboButton;
+@property (nonatomic, weak) NSMenuItem *settingsWindowOwnerItem;
+@property (nonatomic, weak) NSMenuItem *sensorsWindowOwnerItem;
+@property (nonatomic) BOOL wantTurboBoostDisabled;
+@property (nonatomic, strong) NSTimer *healTimer;
+@end
+
 @implementation AppDelegate
 
 @synthesize aboutWindow, refreshTimer, checkUpdatesWindow, chartWindowController, helpWindow, hotKeysWindowController;
@@ -51,19 +63,13 @@ struct cpusample sample_two;
 // On wake up reinstall the module if needed
 - (void) receiveWakeNote: (NSNotification*) note
 {
-    
-    
-    // Reload the module if the current status is on, since OSX enables turbo boost after an
-    // undetermined time on sleep / hibernation
-    
-    if ([SystemCommands isModuleLoaded]) {
-        
-        [self refreshAuthRef];
-        
-        [SystemCommands unLoadModuleWithAuthRef:authorizationRef];
-        [SystemCommands loadModuleWithAuthRef:authorizationRef];
+    // Re-apply the disabled state after wake if the kernel extension did not survive it.
+    // Do not unload/reload the kext here: kexts loaded from the auxiliary kernel collection
+    // cannot be reliably unloaded/reloaded on recent macOS, which could leave Turbo Boost enabled.
+    if (self.wantTurboBoostDisabled && ![SystemCommands isModuleLoaded]) {
+        [self disableTurboBoost];
     }
-    
+
     // Add another status bar refresh just to be sure, since depending on mac cpu load it can take a little longer
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:2];
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:5];
@@ -218,12 +224,17 @@ struct cpusample sample_two;
     [checkOnOffText setState:[StartupHelper isStatusOnOffEnabled]];
     [checkOnOffText setTitle:NSLocalizedString(@"onOffMenu", nil)];
     [checkOnOffText setFont:[statusMenu font]];
-       
+
+    // Update hide status icon status ("silent launch")
+    [checkHideStatusIcon setState:[StartupHelper isHideStatusIcon]];
+    [checkHideStatusIcon setTitle:NSLocalizedString(@"hide_status_icon", nil)];
+
     // Update fonts
     [settingsLabel setFont:[statusMenu font]];
     [checkDisableAtLaunch setFont:[statusMenu font]];
     [checkOpenAtLogin setFont:[statusMenu font]];
     [checkMonitoring setFont:[statusMenu font]];
+    [checkHideStatusIcon setFont:[statusMenu font]];
     
     // Init the chart window controller
     if (self.chartWindowController == nil) {
@@ -232,7 +243,8 @@ struct cpusample sample_two;
     }
     
     // Disable at launch if enabled
-    if (([StartupHelper isDisableAtLaunch]) && (![SystemCommands isModuleLoaded])) {
+    self.wantTurboBoostDisabled = [StartupHelper isDisableAtLaunch];
+    if ((self.wantTurboBoostDisabled) && (![SystemCommands isModuleLoaded])) {
         [self disableTurboBoost];
     }
     
@@ -253,6 +265,11 @@ struct cpusample sample_two;
     self.refreshTimer = [NSTimer timerWithTimeInterval:refreshTimeValue target:self selector:@selector(updateSensorValues) userInfo:nil repeats:YES];
     NSRunLoop * rl = [NSRunLoop mainRunLoop];
     [rl addTimer:self.refreshTimer forMode:NSRunLoopCommonModes];
+
+    // Periodically re-apply the disabled state if the kernel extension got unloaded
+    // (e.g. by a failed wake reload). Never prompts: runs only when we hold an authorization ref.
+    self.healTimer = [NSTimer timerWithTimeInterval:30.0 target:self selector:@selector(selfHealTurboBoostState) userInfo:nil repeats:YES];
+    [rl addTimer:self.healTimer forMode:NSRunLoopCommonModes];
     
     // Subscribe to sleep and wake up notifications
     [self fileNotifications];
@@ -306,6 +323,139 @@ struct cpusample sample_two;
     // Assign the menu
     statusItem.menu = statusMenu;
     [self updateStatus];
+
+    // Hide the status bar icon if "silent launch" is enabled
+    if ([StartupHelper isHideStatusIcon]) {
+        [statusItem setVisible:NO];
+    }
+}
+
+// Reopening the app (e.g. from Finder / Launchpad) while the menu bar icon is hidden
+// opens the settings window instead of showing the icon again.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
+    if ([StartupHelper isHideStatusIcon]) {
+        [self showSettingsWindow];
+        return NO;
+    }
+    if (statusItem != nil && ![statusItem isVisible]) {
+        [statusItem setVisible:YES];
+    }
+    return NO;
+}
+
+// Show the settings panel in a standalone window (used when the menu bar icon is hidden)
+- (void)showSettingsWindow {
+    NSMenuItem *settingsItem = nil;
+    NSMenuItem *sensorsItem = nil;
+    for (NSMenuItem *item in statusMenu.itemArray) {
+        if (item.view == nil) {
+            continue;
+        }
+        if (settingsItem == nil && [checkOpenAtLogin isDescendantOf:item.view]) {
+            settingsItem = item;
+        }
+        if (sensorsItem == nil && [txtCpuTemp isDescendantOf:item.view]) {
+            sensorsItem = item;
+        }
+    }
+    if (settingsItem == nil) {
+        return;
+    }
+
+    NSView *settingsView = settingsItem.view;
+    NSView *sensorsViewInMenu = sensorsItem != nil ? sensorsItem.view : nil;
+
+    const CGFloat pad = 10.0;
+    const CGFloat buttonHeight = 26.0;
+    CGFloat width = MAX(settingsView.frame.size.width, sensorsViewInMenu.frame.size.width) + 2 * pad;
+    CGFloat settingsHeight = settingsView.frame.size.height;
+    CGFloat sensorsHeight = sensorsViewInMenu != nil ? sensorsViewInMenu.frame.size.height : 0.0;
+    CGFloat height = pad + buttonHeight + pad + settingsHeight + pad + sensorsHeight + pad;
+
+    if (self.settingsWindow == nil) {
+        NSUInteger style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable;
+        NSRect rect = NSMakeRect(0, 0, width, height);
+        self.settingsWindow = [[NSWindow alloc] initWithContentRect:rect
+                                                          styleMask:style
+                                                            backing:NSBackingStoreBuffered
+                                                              defer:NO];
+        [self.settingsWindow setTitle:@"Turbo Boost Switcher"];
+        [self.settingsWindow setReleasedWhenClosed:NO];
+        [self.settingsWindow setDelegate:self];
+
+        NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+        self.settingsWindowContentView = container;
+
+        CGFloat buttonWidth = (width - 3 * pad) / 2.0;
+        self.toggleTurboButton = [[NSButton alloc] initWithFrame:NSMakeRect(pad, pad, buttonWidth, buttonHeight)];
+        [self.toggleTurboButton setBezelStyle:NSBezelStyleRounded];
+        [self.toggleTurboButton setTarget:self];
+        [self.toggleTurboButton setAction:@selector(enableTurboBoost:)];
+        [self.toggleTurboButton setTitle:NSLocalizedString(@"disable_menu", nil)];
+        [container addSubview:self.toggleTurboButton];
+
+        NSButton *quitButton = [[NSButton alloc] initWithFrame:NSMakeRect(pad + buttonWidth + pad, pad, buttonWidth, buttonHeight)];
+        [quitButton setBezelStyle:NSBezelStyleRounded];
+        [quitButton setTarget:self];
+        [quitButton setAction:@selector(exitItemEvent:)];
+        [quitButton setTitle:NSLocalizedString(@"quit", nil)];
+        [container addSubview:quitButton];
+
+        self.settingsWindow.contentView = container;
+    }
+
+    NSView *container = self.settingsWindowContentView;
+
+    // Move the settings and sensors views from the status menu into the window
+    settingsItem.view = nil;
+    [settingsView removeFromSuperview];
+    self.settingsWindowOwnerItem = settingsItem;
+    self.settingsWindowSettingsView = settingsView;
+    settingsView.frame = NSMakeRect((width - settingsView.frame.size.width) / 2.0,
+                                    pad + buttonHeight + pad,
+                                    settingsView.frame.size.width,
+                                    settingsHeight);
+    [container addSubview:settingsView];
+
+    if (sensorsViewInMenu != nil && sensorsItem != nil) {
+        sensorsItem.view = nil;
+        [sensorsViewInMenu removeFromSuperview];
+        self.sensorsWindowOwnerItem = sensorsItem;
+        self.settingsWindowSensorsView = sensorsViewInMenu;
+        sensorsViewInMenu.frame = NSMakeRect((width - sensorsViewInMenu.frame.size.width) / 2.0,
+                                             pad + buttonHeight + pad + settingsHeight + pad,
+                                             sensorsViewInMenu.frame.size.width,
+                                             sensorsHeight);
+        [container addSubview:sensorsViewInMenu];
+    }
+
+    [self updateStatus];
+    [self.settingsWindow center];
+    [self.settingsWindow makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+}
+
+// Put the views back into their status menu items when the window closes
+- (void)windowWillClose:(NSNotification *)notification {
+    if (notification.object != self.settingsWindow) {
+        return;
+    }
+    if (self.settingsWindowSettingsView != nil) {
+        [self.settingsWindowSettingsView removeFromSuperview];
+        if (self.settingsWindowOwnerItem != nil) {
+            self.settingsWindowOwnerItem.view = self.settingsWindowSettingsView;
+        }
+        self.settingsWindowSettingsView = nil;
+        self.settingsWindowOwnerItem = nil;
+    }
+    if (self.settingsWindowSensorsView != nil) {
+        [self.settingsWindowSensorsView removeFromSuperview];
+        if (self.sensorsWindowOwnerItem != nil) {
+            self.sensorsWindowOwnerItem.view = self.settingsWindowSensorsView;
+        }
+        self.settingsWindowSensorsView = nil;
+        self.sensorsWindowOwnerItem = nil;
+    }
 }
 
 // Invoked when the user clicks on the satus menu
@@ -356,6 +506,9 @@ struct cpusample sample_two;
         }
         
         [enableDisableItem setTitle:NSLocalizedString(@"disable_menu", nil)];
+        if (self.toggleTurboButton != nil) {
+            [self.toggleTurboButton setTitle:NSLocalizedString(@"disable_menu", nil)];
+        }
         [statusItem setImage:statusImageOn];
         
     } else {
@@ -367,6 +520,9 @@ struct cpusample sample_two;
         }
         
         [enableDisableItem setTitle:NSLocalizedString(@"enable_menu", nil)];
+        if (self.toggleTurboButton != nil) {
+            [self.toggleTurboButton setTitle:NSLocalizedString(@"enable_menu", nil)];
+        }
         [statusItem setImage:statusImageOff];
     }
     
@@ -682,34 +838,71 @@ void sample(bool isOne) {
 
 // Enable / Disable turbo boost depending on current status
 - (void) enableDisableTurboBoost {
-    
+
     // Enable or disable Turbo Boost depending on current status
     BOOL isOn = ![SystemCommands isModuleLoaded];
-    
+
+    // Avoid double clicks while the kext load / unload is in flight
+    if (self.toggleTurboButton != nil) {
+        [self.toggleTurboButton setEnabled:NO];
+    }
+
+    self.wantTurboBoostDisabled = isOn;
+
     if (isOn) {
         [self disableTurboBoost];
     } else {
         [self enableTurboBoost];
     }
-    
+
     // Refresh status bar icon
     [self updateStatus];
-    
+
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:1.0];
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:2.5];
-    
+
     // It seems that on some machines 2 seconds is not enough!
     [self performSelector:@selector(updateStatus) withObject:nil afterDelay:5.0];
+    [self performSelector:@selector(finishTurboBoostToggle) withObject:nil afterDelay:3.0];
+}
+
+- (void) finishTurboBoostToggle {
+    if (self.toggleTurboButton != nil) {
+        [self.toggleTurboButton setEnabled:YES];
+    }
+    [self updateStatus];
+
+    // If the user asked to disable Turbo Boost and the kext still is not loaded, do not fail silently.
+    if (self.wantTurboBoostDisabled && ![SystemCommands isModuleLoaded]) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        [alert setMessageText:NSLocalizedString(@"tb_disable_failed_title", nil)];
+        [alert setInformativeText:NSLocalizedString(@"tb_disable_failed_text", nil)];
+        [alert setAlertStyle:NSWarningAlertStyle];
+        [alert runModal];
+    }
+}
+
+// Re-apply the disabled state if the kernel extension got unloaded unexpectedly.
+// Runs only when we already hold an authorization ref, so it never shows a password prompt.
+- (void) selfHealTurboBoostState {
+    if (!self.wantTurboBoostDisabled) {
+        return;
+    }
+    if (authorizationRef == NULL) {
+        return;
+    }
+    if ([SystemCommands isModuleLoaded]) {
+        return;
+    }
+    [self disableTurboBoost];
 }
 
 - (IBAction) exitItemEvent:(id)sender {
-    
-    // Re-enable Turbo Boost before exit app
-    if ([SystemCommands isModuleLoaded]) {
-        [self enableTurboBoost];
-    }
+
+    // Leave the kernel extension loaded when quitting: unloading is unreliable on recent macOS
+    // and would silently re-enable Turbo Boost.
     [[NSApplication sharedApplication] terminate:self];
-    
+
 }
 
 
@@ -983,6 +1176,12 @@ void sample(bool isOne) {
 - (IBAction) checkMonitoringClick:(id) sender {
     [StartupHelper storeMonitoringEnabled:[checkMonitoring state] == NSOnState];
     [self updateMonitoringState];
+}
+
+// Hide / show the menu bar (status bar) icon
+- (IBAction) hideStatusIconClick:(id) sender {
+    [StartupHelper storeHideStatusIcon:[checkHideStatusIcon state] == NSOnState];
+    [statusItem setVisible:![StartupHelper isHideStatusIcon]];
 }
     
 // Update monitoring app state

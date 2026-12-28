@@ -90,3 +90,8 @@
 "helpCharting" = "Les graphiques sont actualisés en fonction du taux de rafraîchissement configuré.\n\nEn raison des restrictions de macOS, la fréquence moyenne du processeur n'est obtenue que lorsque la fenêtre de graphique est ouverte.";
 
 "lblNoData" = "Pas de données disponibles";
+
+"hide_status_icon" = "Hide Menu Bar Icon";
+
+"tb_disable_failed_title" = "Could not disable Turbo Boost";
+"tb_disable_failed_text" = "The Turbo Boost kernel extension is not loaded. Please try again, or check the kernel extension / system policy.";

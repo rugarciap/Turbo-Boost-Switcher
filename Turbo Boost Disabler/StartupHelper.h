@@ -90,4 +90,8 @@
 + (NSMutableArray *) chartHotKey;
 + (void) storeChartHotKey: (NSMutableArray *) value;
 
+// Hide the menu bar (status bar) icon on launch ("silent launch")
++ (BOOL) isHideStatusIcon;
++ (void) storeHideStatusIcon: (BOOL) value;
+
 @end

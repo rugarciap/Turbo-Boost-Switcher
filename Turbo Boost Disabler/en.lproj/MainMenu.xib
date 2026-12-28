@@ -656,6 +656,7 @@
                 <outlet property="batteryLevelIndicator" destination="BcF-cJ-WKa" id="e5m-ue-sLL"/>
                 <outlet property="chartsMenuItem" destination="Q6V-Qs-wVa" id="hhT-jv-dWS"/>
                 <outlet property="checkDisableAtLaunch" destination="588" id="607"/>
+                <outlet property="checkHideStatusIcon" destination="hSb-x1-Hid" id="hSb-x1-Outl"/>
                 <outlet property="checkMonitoring" destination="yYp-L3-AST" id="dKL-Qq-EfA"/>
                 <outlet property="checkOnOffText" destination="Fpy-u5-yf5" id="v0R-Dn-aiq"/>
                 <outlet property="checkOpenAtLogin" destination="582" id="605"/>
@@ -823,11 +824,11 @@
             <point key="canvasLocation" x="-652" y="-431"/>
         </menu>
         <customView id="572">
-            <rect key="frame" x="0.0" y="0.0" width="328" height="149"/>
+            <rect key="frame" x="0.0" y="0.0" width="328" height="175"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
             <subviews>
                 <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="573">
-                    <rect key="frame" x="18" y="119" width="213" height="24"/>
+                    <rect key="frame" x="18" y="145" width="213" height="24"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <textFieldCell key="cell" scrollable="YES" lineBreakMode="clipping" sendsActionOnEndEditing="YES" title="Settings:" id="574">
                         <font key="font" metaFont="system"/>
@@ -836,7 +837,7 @@
                     </textFieldCell>
                 </textField>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="582">
-                    <rect key="frame" x="18" y="62" width="213" height="18"/>
+                    <rect key="frame" x="18" y="88" width="213" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="check" title="Open at Login" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="583">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -847,7 +848,7 @@
                     </connections>
                 </button>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="588">
-                    <rect key="frame" x="18" y="38" width="235" height="18"/>
+                    <rect key="frame" x="18" y="64" width="235" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="check" title="Disable Turbo Boost at Login" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="589">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -858,7 +859,7 @@
                     </connections>
                 </button>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="Fpy-u5-yf5">
-                    <rect key="frame" x="18" y="13" width="249" height="18"/>
+                    <rect key="frame" x="18" y="39" width="249" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="check" title="On / Off text" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="Xsn-Mn-jcg">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -869,7 +870,7 @@
                     </connections>
                 </button>
                 <slider verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="dqs-Y9-2zm">
-                    <rect key="frame" x="220" y="84" width="98" height="24"/>
+                    <rect key="frame" x="220" y="110" width="98" height="24"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <sliderCell key="cell" state="on" alignment="left" minValue="4" maxValue="60" doubleValue="4" tickMarkPosition="above" numberOfTickMarks="7" sliderType="linear" id="0eW-Xf-XOG"/>
                     <connections>
@@ -877,11 +878,11 @@
                     </connections>
                 </slider>
                 <box verticalHuggingPriority="750" fixedFrame="YES" boxType="separator" translatesAutoresizingMaskIntoConstraints="NO" id="oiX-5S-3T7">
-                    <rect key="frame" x="20" y="117" width="296" height="5"/>
+                    <rect key="frame" x="20" y="143" width="296" height="5"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                 </box>
                 <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="yYp-L3-AST">
-                    <rect key="frame" x="18" y="86" width="198" height="18"/>
+                    <rect key="frame" x="18" y="112" width="198" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="check" title="Monitoring (rate 4s)" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="kGw-0x-wdf">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -892,7 +893,7 @@
                     </connections>
                 </button>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="0FD-Ti-eg3">
-                    <rect key="frame" x="232" y="127" width="44" height="18"/>
+                    <rect key="frame" x="232" y="153" width="44" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="radio" title="ºC" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="Uih-sz-o3N">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -903,7 +904,7 @@
                     </connections>
                 </button>
                 <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="aaZ-2M-oG2">
-                    <rect key="frame" x="275" y="127" width="43" height="18"/>
+                    <rect key="frame" x="275" y="153" width="43" height="18"/>
                     <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                     <buttonCell key="cell" type="radio" title="ºF" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="OXB-4G-mhh">
                         <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
@@ -913,7 +914,18 @@
                         <action selector="changedTempDisplay:" target="494" id="Sy8-x8-WmY"/>
                     </connections>
                 </button>
-            </subviews>
+                            <button fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hSb-x1-Hid">
+                    <rect key="frame" x="18" y="13" width="249" height="18"/>
+                    <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                    <buttonCell key="cell" type="check" title="Hide Menu Bar Icon" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="hSb-x1-Cell">
+                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                        <font key="font" metaFont="system"/>
+                    </buttonCell>
+                    <connections>
+                        <action selector="hideStatusIconClick:" target="494" id="hSb-x1-Actn"/>
+                    </connections>
+                </button>
+</subviews>
             <point key="canvasLocation" x="-864" y="-148.5"/>
         </customView>
         <customView id="YNw-n5-v8Y">
